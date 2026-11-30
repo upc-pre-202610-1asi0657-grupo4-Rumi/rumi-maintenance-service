@@ -1,5 +1,10 @@
 package com.rumi.maintenance.infrastructure.web;
 
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.any;
+import org.junit.jupiter.api.BeforeEach;
 import com.rumi.maintenance.MaintenanceFixtures;
 import com.rumi.maintenance.application.DamageBoard;
 import com.rumi.maintenance.application.DamageReportApplicationService;
@@ -31,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(DamageReportController.class)
-@Import(DamageReportDtoMapper.class)
+@Import({DamageReportDtoMapper.class, AdministratorOfTheTestBuilding.class})
 class DamageReportControllerTest {
 
     private static final UUID BUILDING_ID = MaintenanceFixtures.BUILDING_ID;
@@ -50,6 +55,14 @@ class DamageReportControllerTest {
 
     @MockitoBean
     private DamageReportApplicationService damageReportService;
+
+    /** The reports found by their id belong to the test building, as the ones of the token. */
+    @BeforeEach
+    void reportsOfTheTestBuilding() {
+        when(damageReportService.getDamageReport(any())).thenAnswer(call -> DamageReport.report(call.getArgument(0),
+                BUILDING_ID, RESIDENT_ID, "Crack in the wall next to the elevator", "FLOOR-2",
+                MaintenanceFixtures.photo(), MaintenanceFixtures.NOW));
+    }
 
     private ReportDamageCommand command(UUID residentId) {
         return new ReportDamageCommand(BUILDING_ID, residentId, "Crack in the wall next to the elevator",
@@ -85,8 +98,7 @@ class DamageReportControllerTest {
                         .content(REPORT_REQUEST))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value("You cannot report damage in building " + BUILDING_ID
-                        + ": it is not one of your buildings"));
+                .andExpect(jsonPath("$.detail").value("You do not belong to building " + BUILDING_ID));
 
         verifyNoInteractions(damageReportService);
     }
@@ -106,7 +118,7 @@ class DamageReportControllerTest {
 
     @Test
     void answersBadRequestForAPhotoThatIsNotAWebAddress() throws Exception {
-        when(damageReportService.reportDamage(command(null)))
+        when(damageReportService.reportDamage(command(AdministratorOfTheTestBuilding.ADMINISTRATOR_ID)))
                 .thenThrow(new IllegalArgumentException("Photo URL must be an http or https address"));
 
         mockMvc.perform(post("/api/v1/damage-reports")
@@ -163,7 +175,8 @@ class DamageReportControllerTest {
                         .content("{\"severity\":\"HIGH\",\"status\":\"UNDER_REVIEW\"}"))
                 .andExpect(status().isForbidden());
 
-        verifyNoInteractions(damageReportService);
+        verify(damageReportService, never()).getBoard(any(), anyBoolean());
+        verify(damageReportService, never()).reviewDamageReport(any());
     }
 
     @Test

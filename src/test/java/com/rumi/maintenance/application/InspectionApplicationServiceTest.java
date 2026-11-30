@@ -72,10 +72,10 @@ class InspectionApplicationServiceTest {
                 MaintenanceFixtures.OTHER_BUILDING_ID, "LOBBY", MaintenanceFixtures.NOW));
         UUID unknown = UUID.randomUUID();
 
+        // T11: a report of another building is "not found", and the answer never names its building.
         assertThatThrownBy(() -> service.scheduleInspection(schedule(other.getId())))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Damage report " + other.getId() + " belongs to building "
-                        + MaintenanceFixtures.OTHER_BUILDING_ID);
+                .isInstanceOf(DamageReportNotFoundException.class)
+                .hasMessage("Damage report " + other.getId() + " was not found");
         assertThatThrownBy(() -> service.scheduleInspection(schedule(unknown)))
                 .isInstanceOf(DamageReportNotFoundException.class)
                 .hasMessage("Damage report " + unknown + " was not found");

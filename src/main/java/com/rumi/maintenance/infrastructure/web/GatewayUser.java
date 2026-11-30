@@ -6,66 +6,86 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * User forwarded by rumi-api-gateway in the X-Role, X-Building-Id and X-User-Id headers after it validated
- * the JWT. The gateway lets any authenticated user reach inspections and damage reports; the rules of this
- * context belong to the service: only administrators manage inspections and the damage board, and a
- * resident only reports damage in the buildings of their token. A request without the headers did not go
- * through the gateway (for example, a local test) and is not restricted.
+ * The user that rumi-api-gateway forwards in X-User-Id, X-Role and X-Building-Id after validating the JWT. The rules
+ * of T11 (the same in every service):
+ * <ul>
+ *   <li>no identity, or a malformed one: 401 (the resolver);</li>
+ *   <li>a building named by the request (body or query) that is not in the token: 403, checked before reading the
+ *       database, so the answer does not tell whether the building exists;</li>
+ *   <li>an inspection or a damage report found by its id whose building is not in the token: 404, as if it did not
+ *       exist;</li>
+ *   <li>only ADMINISTRATOR and RESIDENT reach buildings (403 for any other role, such as a future PLATFORM_ADMIN);
+ *       inspections, the damage board and the review of damage reports are for the ADMINISTRATOR of the building
+ *       (403); a RESIDENT only reports damage in its buildings.</li>
+ * </ul>
  */
-record GatewayUser(String role, Set<UUID> buildingIds) {
+record GatewayUser(UUID userId, String role, Set<UUID> buildingIds) {
 
+    static final String USER_ID_HEADER = "X-User-Id";
     static final String ROLE_HEADER = "X-Role";
     static final String BUILDING_IDS_HEADER = "X-Building-Id";
-    static final String USER_ID_HEADER = "X-User-Id";
+    static final String ADMINISTRATOR = "ADMINISTRATOR";
     static final String RESIDENT = "RESIDENT";
 
-    static GatewayUser from(String role, String buildingIdsHeader) {
-        if (buildingIdsHeader == null || buildingIdsHeader.isBlank()) {
-            return new GatewayUser(role, Set.of());
+    GatewayUser {
+        buildingIds = Set.copyOf(buildingIds);
+    }
+
+    static GatewayUser from(String userIdHeader, String roleHeader, String buildingIdsHeader) {
+        return new GatewayUser(parseUserId(userIdHeader), roleHeader == null ? "" : roleHeader.trim(),
+                parseBuildingIds(buildingIdsHeader));
+    }
+
+    /** An ADMINISTRATOR or RESIDENT of that building: 403 otherwise, without reading the database. */
+    void requireMemberOf(UUID buildingId) {
+        if (!ADMINISTRATOR.equals(role) && !RESIDENT.equals(role)) {
+            throw new MaintenanceAccessDeniedException("Only administrators and residents of a building can do this");
         }
-        try {
-            Set<UUID> ids = Arrays.stream(buildingIdsHeader.split(","))
-                    .map(String::trim)
-                    .filter(value -> !value.isEmpty())
-                    .map(UUID::fromString)
-                    .collect(Collectors.toUnmodifiableSet());
-            return new GatewayUser(role, ids);
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("Header " + BUILDING_IDS_HEADER + " must hold building ids");
+        if (!buildingIds.contains(buildingId)) {
+            throw new MaintenanceAccessDeniedException("You do not belong to building " + buildingId);
         }
     }
 
-    static GatewayUser fromRole(String role) {
-        return new GatewayUser(role, Set.of());
-    }
-
-    static UUID parseUserId(String userIdHeader) {
-        if (userIdHeader == null || userIdHeader.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(userIdHeader.trim());
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("Header " + USER_ID_HEADER + " must hold a user id");
-        }
-    }
-
-    /**
-     * Inspections, the damage board and the review of damage reports are for the administrator.
-     */
-    void requireAdministrator(String action) {
-        if (RESIDENT.equals(role)) {
+    /** The ADMINISTRATOR of that building. */
+    void requireAdministratorOf(UUID buildingId, String action) {
+        requireMemberOf(buildingId);
+        if (!ADMINISTRATOR.equals(role)) {
             throw new MaintenanceAccessDeniedException("Only the building administrator can " + action);
         }
     }
 
-    /**
-     * A resident can only report damage in a building of their token.
-     */
-    void requireAccessTo(UUID buildingId) {
-        if (RESIDENT.equals(role) && !buildingIds.contains(buildingId)) {
-            throw new MaintenanceAccessDeniedException(
-                    "You cannot report damage in building " + buildingId + ": it is not one of your buildings");
+    /** Whether a resource of that building may be shown to the user (otherwise it answers 404). */
+    boolean isMemberOf(UUID buildingId) {
+        return (ADMINISTRATOR.equals(role) || RESIDENT.equals(role)) && buildingIds.contains(buildingId);
+    }
+
+    private static UUID parseUserId(String header) {
+        if (header == null || header.isBlank()) {
+            throw new MissingGatewayIdentityException();
+        }
+        try {
+            UUID userId = UUID.fromString(header.trim());
+            if (!userId.toString().equalsIgnoreCase(header.trim())) {
+                throw new MissingGatewayIdentityException();
+            }
+            return userId;
+        } catch (IllegalArgumentException malformed) {
+            throw new MissingGatewayIdentityException();
+        }
+    }
+
+    private static Set<UUID> parseBuildingIds(String header) {
+        if (header == null || header.isBlank()) {
+            return Set.of();
+        }
+        try {
+            return Arrays.stream(header.split(","))
+                    .map(String::trim)
+                    .filter(value -> !value.isEmpty())
+                    .map(UUID::fromString)
+                    .collect(Collectors.toUnmodifiableSet());
+        } catch (IllegalArgumentException malformed) {
+            throw new MissingGatewayIdentityException();
         }
     }
 }

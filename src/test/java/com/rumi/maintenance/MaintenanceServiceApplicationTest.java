@@ -3,6 +3,9 @@ package com.rumi.maintenance;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rumi.maintenance.infrastructure.seed.DevDataSeeder;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Bean;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcBuilderCustomizer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,6 +32,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class MaintenanceServiceApplicationTest {
 
     private static final String BUILDING_ID = DevDataSeeder.BUILDING_ID.toString();
+
+    /** The requests carry the gateway headers of the administrator of the sample building (T11). */
+    @TestConfiguration(proxyBeanMethods = false)
+    static class AdministratorOfTheSampleBuilding {
+
+        @Bean
+        MockMvcBuilderCustomizer gatewayHeaders() {
+            return builder -> builder.defaultRequest(get("/")
+                    .header("X-User-Id", "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f")
+                    .header("X-Role", "ADMINISTRATOR")
+                    .header("X-Building-Id", BUILDING_ID));
+        }
+    }
 
     @Autowired
     private MockMvc mockMvc;
