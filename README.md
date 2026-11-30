@@ -51,14 +51,22 @@ The skeleton endpoint `GET /api/v1/inspections/health` is still available and is
 
 ### Access rules
 
-The gateway validates the JWT and forwards `X-User-Id`, `X-Role` and `X-Building-Id` (comma-separated).
-This service applies the rules of the context:
+The gateway validates the JWT and forwards `X-User-Id`, `X-Role` and `X-Building-Id` (comma-separated). This
+service checks them on every route (defence in depth), with the rules of T11, the same in every service:
 
-- Only the administrator manages inspections, the damage board and the review of reports. A `RESIDENT`
-  gets `403`.
-- A `RESIDENT` can only report damage in the buildings of their token (`403` otherwise). The reporter is
-  taken from `X-User-Id`.
-- Requests without these headers did not go through the gateway and are not restricted.
+| Case | Answer |
+|---|---|
+| No `X-User-Id`, or a malformed identity (the request did not come through the gateway) | `401` |
+| The building of the body or the query (`buildingId`) is not in `X-Building-Id` | `403`, checked before reading the database: it does not tell whether the building exists |
+| An inspection or a damage report (by its id) of a building that is not in the token | `404`, as if it did not exist |
+| A role other than `ADMINISTRATOR` or `RESIDENT` | `403` |
+
+- Only the administrator **of the building** manages its inspections, its damage board and the review of its
+  reports. A `RESIDENT` of the building gets `403`.
+- A `RESIDENT` (or the administrator) reports damage only in the buildings of their token. The reporter is taken
+  from `X-User-Id`, never from the body.
+- Scheduling an inspection for a damage report of another building answers `404` (it used to answer `400` naming
+  the building of the report).
 
 ### Example
 
