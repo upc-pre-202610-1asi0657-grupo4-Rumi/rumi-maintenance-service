@@ -1,5 +1,6 @@
 package com.rumi.maintenance.infrastructure.web;
 
+import com.rumi.maintenance.application.InspectionNotFoundException;
 import com.rumi.maintenance.application.InspectionApplicationService;
 import com.rumi.maintenance.application.RecordFindingCommand;
 import com.rumi.maintenance.application.ScheduleInspectionCommand;
@@ -24,7 +25,6 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -107,10 +107,10 @@ public class InspectionController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public InspectionResponseDto scheduleInspection(
-            @Valid @RequestBody ScheduleInspectionRequestDto request,
-            @Parameter(hidden = true) @RequestHeader(value = GatewayUser.ROLE_HEADER, required = false) String role
+            @Parameter(hidden = true) @CurrentGatewayUser GatewayUser user,
+            @Valid @RequestBody ScheduleInspectionRequestDto request
     ) {
-        GatewayUser.fromRole(role).requireAdministrator(MANAGE_INSPECTIONS);
+        user.requireAdministratorOf(request.buildingId(), MANAGE_INSPECTIONS);
         return mapper.toResponse(inspectionService.scheduleInspection(new ScheduleInspectionCommand(
                 request.buildingId(), request.engineerName(), request.scheduledDate(), request.damageReportId())));
     }
@@ -158,9 +158,9 @@ public class InspectionController {
             @RequestParam UUID buildingId,
             @Parameter(description = "Only inspections with this status", example = "PENDING")
             @RequestParam(required = false) InspectionStatus status,
-            @Parameter(hidden = true) @RequestHeader(value = GatewayUser.ROLE_HEADER, required = false) String role
+            @Parameter(hidden = true) @CurrentGatewayUser GatewayUser user
     ) {
-        GatewayUser.fromRole(role).requireAdministrator(MANAGE_INSPECTIONS);
+        user.requireAdministratorOf(buildingId, MANAGE_INSPECTIONS);
         return inspectionService.listInspections(buildingId, status).stream()
                 .map(mapper::toResponse)
                 .toList();
@@ -213,11 +213,11 @@ public class InspectionController {
     )
     @PatchMapping("/{inspectionId}/start")
     public InspectionResponseDto startInspection(
+            @Parameter(hidden = true) @CurrentGatewayUser GatewayUser user,
             @Parameter(description = "Identifier of the inspection", example = "3e1f5a7c-2b4d-4c6e-8f0a-1b3d5f7a9c21")
-            @PathVariable UUID inspectionId,
-            @Parameter(hidden = true) @RequestHeader(value = GatewayUser.ROLE_HEADER, required = false) String role
+            @PathVariable UUID inspectionId
     ) {
-        GatewayUser.fromRole(role).requireAdministrator(MANAGE_INSPECTIONS);
+        requireAdministratorOfTheBuildingOf(user, inspectionId);
         return mapper.toResponse(inspectionService.startInspection(inspectionId));
     }
 
@@ -284,12 +284,12 @@ public class InspectionController {
     @PostMapping("/{inspectionId}/findings")
     @ResponseStatus(HttpStatus.CREATED)
     public InspectionResponseDto recordFinding(
+            @Parameter(hidden = true) @CurrentGatewayUser GatewayUser user,
             @Parameter(description = "Identifier of the inspection", example = "3e1f5a7c-2b4d-4c6e-8f0a-1b3d5f7a9c21")
             @PathVariable UUID inspectionId,
-            @Valid @RequestBody InspectionFindingRequestDto request,
-            @Parameter(hidden = true) @RequestHeader(value = GatewayUser.ROLE_HEADER, required = false) String role
+            @Valid @RequestBody InspectionFindingRequestDto request
     ) {
-        GatewayUser.fromRole(role).requireAdministrator(MANAGE_INSPECTIONS);
+        requireAdministratorOfTheBuildingOf(user, inspectionId);
         return mapper.toResponse(inspectionService.recordFinding(new RecordFindingCommand(
                 inspectionId, request.notes(), request.severity(), request.photoUrl(), request.photoTakenAt())));
     }
@@ -337,11 +337,20 @@ public class InspectionController {
     )
     @PatchMapping("/{inspectionId}/complete")
     public InspectionResponseDto completeInspection(
+            @Parameter(hidden = true) @CurrentGatewayUser GatewayUser user,
             @Parameter(description = "Identifier of the inspection", example = "3e1f5a7c-2b4d-4c6e-8f0a-1b3d5f7a9c21")
-            @PathVariable UUID inspectionId,
-            @Parameter(hidden = true) @RequestHeader(value = GatewayUser.ROLE_HEADER, required = false) String role
+            @PathVariable UUID inspectionId
     ) {
-        GatewayUser.fromRole(role).requireAdministrator(MANAGE_INSPECTIONS);
+        requireAdministratorOfTheBuildingOf(user, inspectionId);
         return mapper.toResponse(inspectionService.completeInspection(inspectionId));
+    }
+
+    /** An inspection of another building answers 404, as if it did not exist; a resident of the building, 403. */
+    private void requireAdministratorOfTheBuildingOf(GatewayUser user, UUID inspectionId) {
+        UUID buildingId = inspectionService.getInspection(inspectionId).getBuildingId();
+        if (!user.isMemberOf(buildingId)) {
+            throw new InspectionNotFoundException(inspectionId);
+        }
+        user.requireAdministratorOf(buildingId, MANAGE_INSPECTIONS);
     }
 }

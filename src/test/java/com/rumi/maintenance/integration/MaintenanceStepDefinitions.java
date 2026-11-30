@@ -32,6 +32,8 @@ public class MaintenanceStepDefinitions {
     private final MaintenanceIntegrationTestConfiguration context;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    private static final UUID ADMINISTRATOR_ID = UUID.fromString("c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f");
+
     private UUID buildingId;
     private String inspectionId;
     private String lastReportId;
@@ -248,9 +250,12 @@ public class MaintenanceStepDefinitions {
         return objectMapper.readTree(response.getBody());
     }
 
-    private static HttpHeaders administrator() {
+    /** The administrator of the building of the scenario, with it in its token (X-Building-Id), as the gateway sends. */
+    private HttpHeaders administrator() {
         HttpHeaders headers = new HttpHeaders();
+        headers.set("X-User-Id", ADMINISTRATOR_ID.toString());
         headers.set("X-Role", "ADMINISTRATOR");
+        headers.set("X-Building-Id", buildingId.toString());
         return headers;
     }
 

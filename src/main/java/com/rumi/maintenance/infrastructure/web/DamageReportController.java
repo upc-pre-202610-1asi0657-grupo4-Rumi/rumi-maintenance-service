@@ -1,5 +1,6 @@
 package com.rumi.maintenance.infrastructure.web;
 
+import com.rumi.maintenance.application.DamageReportNotFoundException;
 import com.rumi.maintenance.application.DamageReportApplicationService;
 import com.rumi.maintenance.application.ReportDamageCommand;
 import com.rumi.maintenance.application.ReviewDamageReportCommand;
@@ -23,7 +24,6 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -92,17 +92,13 @@ public class DamageReportController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public DamageReportResponseDto reportDamage(
-            @Valid @RequestBody DamageReportRequestDto request,
-            @Parameter(hidden = true) @RequestHeader(value = GatewayUser.ROLE_HEADER, required = false) String role,
-            @Parameter(hidden = true) @RequestHeader(value = GatewayUser.BUILDING_IDS_HEADER, required = false)
-            String buildingIds,
-            @Parameter(hidden = true) @RequestHeader(value = GatewayUser.USER_ID_HEADER, required = false)
-            String userId
+            @Parameter(hidden = true) @CurrentGatewayUser GatewayUser user,
+            @Valid @RequestBody DamageReportRequestDto request
     ) {
-        GatewayUser.from(role, buildingIds).requireAccessTo(request.buildingId());
+        user.requireMemberOf(request.buildingId());
         return mapper.toResponse(damageReportService.reportDamage(new ReportDamageCommand(
                 request.buildingId(),
-                GatewayUser.parseUserId(userId),
+                user.userId(),
                 request.description(),
                 request.zone(),
                 request.photoUrl(),
@@ -149,9 +145,9 @@ public class DamageReportController {
             @RequestParam UUID buildingId,
             @Parameter(description = "Also show resolved reports", example = "false")
             @RequestParam(defaultValue = "false") boolean includeResolved,
-            @Parameter(hidden = true) @RequestHeader(value = GatewayUser.ROLE_HEADER, required = false) String role
+            @Parameter(hidden = true) @CurrentGatewayUser GatewayUser user
     ) {
-        GatewayUser.fromRole(role).requireAdministrator(MANAGE_DAMAGE_BOARD);
+        user.requireAdministratorOf(buildingId, MANAGE_DAMAGE_BOARD);
         return mapper.toResponse(damageReportService.getBoard(buildingId, includeResolved));
     }
 
@@ -216,12 +212,17 @@ public class DamageReportController {
     )
     @PatchMapping("/{reportId}/review")
     public DamageReportResponseDto reviewDamageReport(
+            @Parameter(hidden = true) @CurrentGatewayUser GatewayUser user,
             @Parameter(description = "Identifier of the damage report", example = "8c2e4a6f-1b3d-4f5a-9c7e-2d4f6a8c0e13")
             @PathVariable UUID reportId,
-            @Valid @RequestBody DamageReviewRequestDto request,
-            @Parameter(hidden = true) @RequestHeader(value = GatewayUser.ROLE_HEADER, required = false) String role
+            @Valid @RequestBody DamageReviewRequestDto request
     ) {
-        GatewayUser.fromRole(role).requireAdministrator(MANAGE_DAMAGE_BOARD);
+        // A report of another building answers 404, as if it did not exist.
+        UUID buildingId = damageReportService.getDamageReport(reportId).getBuildingId();
+        if (!user.isMemberOf(buildingId)) {
+            throw new DamageReportNotFoundException(reportId);
+        }
+        user.requireAdministratorOf(buildingId, MANAGE_DAMAGE_BOARD);
         return mapper.toResponse(damageReportService.reviewDamageReport(
                 new ReviewDamageReportCommand(reportId, request.severity(), request.status())));
     }

@@ -284,7 +284,7 @@ final class OpenApiExamples {
               "type": "about:blank",
               "title": "Forbidden",
               "status": 403,
-              "detail": "You cannot report damage in building 1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9: it is not one of your buildings",
+              "detail": "You do not belong to building 1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9",
               "instance": "/api/v1/damage-reports"
             }""";
 

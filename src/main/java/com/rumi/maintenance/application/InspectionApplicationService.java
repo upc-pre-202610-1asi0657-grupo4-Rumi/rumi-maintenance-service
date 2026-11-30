@@ -47,8 +47,8 @@ public class InspectionApplicationService {
             report = damageReportRepository.findById(command.damageReportId())
                     .orElseThrow(() -> new DamageReportNotFoundException(command.damageReportId()));
             if (!report.belongsTo(command.buildingId())) {
-                throw new IllegalArgumentException("Damage report " + report.getId()
-                        + " belongs to building " + report.getBuildingId());
+                // A report of another building is "not found": the answer never tells which building it is in.
+                throw new DamageReportNotFoundException(command.damageReportId());
             }
         }
         Inspection inspection = inspectionRepository.save(Inspection.schedule(

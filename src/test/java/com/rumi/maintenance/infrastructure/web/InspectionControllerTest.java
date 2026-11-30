@@ -1,5 +1,7 @@
 package com.rumi.maintenance.infrastructure.web;
 
+import static org.mockito.ArgumentMatchers.any;
+import org.junit.jupiter.api.BeforeEach;
 import com.rumi.maintenance.MaintenanceFixtures;
 import com.rumi.maintenance.application.InspectionApplicationService;
 import com.rumi.maintenance.application.InspectionNotFoundException;
@@ -31,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(InspectionController.class)
-@Import(InspectionDtoMapper.class)
+@Import({InspectionDtoMapper.class, AdministratorOfTheTestBuilding.class})
 class InspectionControllerTest {
 
     private static final UUID BUILDING_ID = MaintenanceFixtures.BUILDING_ID;
@@ -53,6 +55,14 @@ class InspectionControllerTest {
 
     @MockitoBean
     private InspectionApplicationService inspectionService;
+
+    /** The inspections found by their id belong to the test building, as the ones of the token. */
+    @BeforeEach
+    void inspectionsOfTheTestBuilding() {
+        when(inspectionService.getInspection(any())).thenAnswer(call -> Inspection.schedule(call.getArgument(0),
+                BUILDING_ID, "Ing. Carla Mendoza", MaintenanceFixtures.NEXT_WEEK, MaintenanceFixtures.TODAY,
+                MaintenanceFixtures.NOW));
+    }
 
     @Test
     void schedulesAPendingInspection() throws Exception {
@@ -172,7 +182,7 @@ class InspectionControllerTest {
     @Test
     void answersNotFoundForAnUnknownInspection() throws Exception {
         UUID inspectionId = UUID.randomUUID();
-        when(inspectionService.completeInspection(inspectionId))
+        when(inspectionService.getInspection(inspectionId))
                 .thenThrow(new InspectionNotFoundException(inspectionId));
 
         mockMvc.perform(patch("/api/v1/inspections/{inspectionId}/complete", inspectionId))
