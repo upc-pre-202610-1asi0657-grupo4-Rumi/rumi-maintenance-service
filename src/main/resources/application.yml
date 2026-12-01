@@ -30,3 +30,19 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+rumi:
+  # Photos of damage reports and inspection findings (F2). The client uploads them straight to the storage with a
+  # presigned URL; the service only signs URLs. No credentials here: the s3 adapter takes them from the default AWS
+  # chain (environment, profile or the role of the instance).
+  storage:
+    # fake (default: URLs that point nowhere) or s3 (Amazon S3, or MinIO in the local stack).
+    provider: ${STORAGE_PROVIDER:fake}
+    max-photo-size: ${STORAGE_MAX_PHOTO_SIZE:5MB}
+    upload-ttl: PT5M
+    read-ttl: PT15M
+    s3:
+      bucket: ${STORAGE_S3_BUCKET:rumi-maintenance-photos}
+      region: ${AWS_REGION:us-east-1}
+      # Only for MinIO: the endpoint the browser reaches (http://localhost:9000). Empty for Amazon S3.
+      public-endpoint: ${STORAGE_S3_PUBLIC_ENDPOINT:}

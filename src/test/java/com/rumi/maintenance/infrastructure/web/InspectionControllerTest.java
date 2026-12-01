@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(InspectionController.class)
-@Import({InspectionDtoMapper.class, AdministratorOfTheTestBuilding.class})
+@Import({InspectionDtoMapper.class, AdministratorOfTheTestBuilding.class, FakePhotoStorageOfTheTests.class})
 class InspectionControllerTest {
 
     private static final UUID BUILDING_ID = MaintenanceFixtures.BUILDING_ID;

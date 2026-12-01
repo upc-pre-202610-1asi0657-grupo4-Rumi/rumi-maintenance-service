@@ -342,6 +342,35 @@ final class OpenApiExamples {
               "instance": "/api/v1/damage-reports/8c2e4a6f-1b3d-4f5a-9c7e-2d4f6a8c0e13/review"
             }""";
 
+    static final String PHOTO_UPLOAD_REQUEST = """
+            {
+              "buildingId": "7a9b3c1d-2e4f-4b6a-8c0d-1e2f3a4b5c6d",
+              "purpose": "DAMAGE_REPORT",
+              "contentType": "image/jpeg",
+              "sizeBytes": 245760
+            }""";
+
+    static final String PHOTO_UPLOAD_RESPONSE = """
+            {
+              "objectKey": "buildings/7a9b3c1d-2e4f-4b6a-8c0d-1e2f3a4b5c6d/damage-reports/0f8e2c4a-6b1d-4e3f-9a7c-5d2b8e6f1a34.jpg",
+              "uploadUrl": "http://localhost:9000/rumi-maintenance-photos/buildings/7a9b3c1d-2e4f-4b6a-8c0d-1e2f3a4b5c6d/damage-reports/0f8e2c4a-6b1d-4e3f-9a7c-5d2b8e6f1a34.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261130T150000Z&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost&X-Amz-Expires=300&X-Amz-Credential=...&X-Amz-Signature=...",
+              "photoUrl": "http://localhost:9000/rumi-maintenance-photos/buildings/7a9b3c1d-2e4f-4b6a-8c0d-1e2f3a4b5c6d/damage-reports/0f8e2c4a-6b1d-4e3f-9a7c-5d2b8e6f1a34.jpg",
+              "readUrl": "http://localhost:9000/rumi-maintenance-photos/buildings/7a9b3c1d-2e4f-4b6a-8c0d-1e2f3a4b5c6d/damage-reports/0f8e2c4a-6b1d-4e3f-9a7c-5d2b8e6f1a34.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=900&X-Amz-Signature=...",
+              "expiresAt": "2026-11-30T15:05:00Z",
+              "headers": {
+                "Content-Type": "image/jpeg"
+              }
+            }""";
+
+    static final String PHOTO_TYPE_ERROR = """
+            {
+              "type": "about:blank",
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "The photo must be image/jpeg, image/png or image/webp",
+              "instance": "/api/v1/uploads/presigned"
+            }""";
+
     private OpenApiExamples() {
     }
 }

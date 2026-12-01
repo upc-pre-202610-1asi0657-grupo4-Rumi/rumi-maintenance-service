@@ -134,6 +134,7 @@ class MaintenanceServiceApplicationTest {
                 .andExpect(jsonPath("$.paths['/api/v1/inspections/{inspectionId}/complete'].patch").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/damage-reports'].post").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/damage-reports/board'].get").exists())
-                .andExpect(jsonPath("$.paths['/api/v1/damage-reports/{reportId}/review'].patch").exists());
+                .andExpect(jsonPath("$.paths['/api/v1/damage-reports/{reportId}/review'].patch").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/uploads/presigned'].post").exists());
     }
 }

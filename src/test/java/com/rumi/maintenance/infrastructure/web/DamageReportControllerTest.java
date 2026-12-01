@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(DamageReportController.class)
-@Import({DamageReportDtoMapper.class, AdministratorOfTheTestBuilding.class})
+@Import({DamageReportDtoMapper.class, AdministratorOfTheTestBuilding.class, FakePhotoStorageOfTheTests.class})
 class DamageReportControllerTest {
 
     private static final UUID BUILDING_ID = MaintenanceFixtures.BUILDING_ID;
@@ -114,6 +114,40 @@ class DamageReportControllerTest {
                 .andExpect(jsonPath("$.errors.photoUrl").exists());
 
         verifyNoInteractions(damageReportService);
+    }
+
+    @Test
+    void aPhotoOfTheStorageIsAcceptedAndAnsweredAsASignedReadUrl() throws Exception {
+        String storedPhoto = "https://photos.rumi.invalid/buildings/" + BUILDING_ID + "/damage-reports/"
+                + UUID.randomUUID() + ".jpg";
+        when(damageReportService.reportDamage(any())).thenAnswer(call -> {
+            ReportDamageCommand command = call.getArgument(0);
+            return DamageReport.report(UUID.randomUUID(), command.buildingId(), command.residentUserId(),
+                    command.description(), command.zone(),
+                    new com.rumi.maintenance.domain.model.PhotoEvidence(command.photoUrl(), null),
+                    MaintenanceFixtures.NOW);
+        });
+
+        mockMvc.perform(post("/api/v1/damage-reports")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REPORT_REQUEST.replace(MaintenanceFixtures.PHOTO_URL, storedPhoto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.photoUrl").value(storedPhoto + "?fake-read=true&expires-in=900"));
+    }
+
+    @Test
+    void rejectsAPhotoUploadedForAnotherBuilding() throws Exception {
+        String photoOfOtherBuilding = "https://photos.rumi.invalid/buildings/" + OTHER_BUILDING_ID
+                + "/damage-reports/" + UUID.randomUUID() + ".jpg";
+
+        mockMvc.perform(post("/api/v1/damage-reports")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REPORT_REQUEST.replace(MaintenanceFixtures.PHOTO_URL, photoOfOtherBuilding)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("The photo was not uploaded for this building"));
+
+        verify(damageReportService, never()).reportDamage(any());
     }
 
     @Test
