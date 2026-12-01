@@ -38,7 +38,7 @@ public class DamageReportApplicationService {
                 command.description(),
                 command.zone(),
                 new PhotoEvidence(command.photoUrl(), command.photoTakenAt()),
-                clock.instant()
+                Timestamps.now(clock)
         ));
     }
 
@@ -70,8 +70,8 @@ public class DamageReportApplicationService {
         DamageReport report = getDamageReport(command.reportId());
         DamageReportStatus target = command.status() == null ? DamageReportStatus.UNDER_REVIEW : command.status();
         switch (target) {
-            case UNDER_REVIEW -> report.review(command.severity(), clock.instant());
-            case RESOLVED -> report.resolve(command.severity(), clock.instant());
+            case UNDER_REVIEW -> report.review(command.severity(), Timestamps.now(clock));
+            case RESOLVED -> report.resolve(command.severity(), Timestamps.now(clock));
             case REPORTED -> throw new IllegalArgumentException(
                     "A reviewed damage report can only be UNDER_REVIEW or RESOLVED");
         }
