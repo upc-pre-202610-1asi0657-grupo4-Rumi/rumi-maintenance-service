@@ -46,6 +46,10 @@
     {
       "key": "nextWeek",
       "value": ""
+    },
+    {
+      "key": "photoUrl",
+      "value": ""
     }
   ],
   "item": [
@@ -386,6 +390,140 @@
             "method": "GET",
             "url": "{{baseUrl}}/api/v1/damage-reports/board?buildingId={{buildingId}}",
             "header": [
+              {
+                "key": "X-Role",
+                "value": "RESIDENT"
+              },
+              {
+                "key": "X-Building-Id",
+                "value": "{{buildingId}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{residentUserId}}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Photo uploads (F2)",
+      "item": [
+        {
+          "name": "15. Resident asks for a photo upload URL (POST 201)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/uploads/presigned",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": \"{{buildingId}}\",\n  \"purpose\": \"DAMAGE_REPORT\",\n  \"contentType\": \"image/jpeg\",\n  \"sizeBytes\": 245760\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Role",
+                "value": "RESIDENT"
+              },
+              {
+                "key": "X-Building-Id",
+                "value": "{{buildingId}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{residentUserId}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('photoUrl', pm.response.json().photoUrl);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16. Resident reports damage with the uploaded photo (POST 201)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/damage-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": \"{{buildingId}}\",\n  \"description\": \"Crack in the ceiling of the lobby\",\n  \"zone\": \"LOBBY\",\n  \"photoUrl\": \"{{photoUrl}}\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Role",
+                "value": "RESIDENT"
+              },
+              {
+                "key": "X-Building-Id",
+                "value": "{{buildingId}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{residentUserId}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "17. Resident asks for a finding photo (403)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/uploads/presigned",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": \"{{buildingId}}\",\n  \"purpose\": \"INSPECTION_FINDING\",\n  \"contentType\": \"image/jpeg\",\n  \"sizeBytes\": 245760\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Role",
+                "value": "RESIDENT"
+              },
+              {
+                "key": "X-Building-Id",
+                "value": "{{buildingId}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{residentUserId}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "18. Photo that is not an image (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/uploads/presigned",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildingId\": \"{{buildingId}}\",\n  \"purpose\": \"DAMAGE_REPORT\",\n  \"contentType\": \"image/gif\",\n  \"sizeBytes\": 245760\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
               {
                 "key": "X-Role",
                 "value": "RESIDENT"
