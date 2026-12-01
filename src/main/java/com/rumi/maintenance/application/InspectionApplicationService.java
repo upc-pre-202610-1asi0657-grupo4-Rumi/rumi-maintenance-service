@@ -57,10 +57,10 @@ public class InspectionApplicationService {
                 command.engineerName(),
                 command.scheduledDate(),
                 LocalDate.now(clock),
-                clock.instant()
+                Timestamps.now(clock)
         ));
         if (report != null) {
-            report.linkInspection(inspection.getId(), clock.instant());
+            report.linkInspection(inspection.getId(), Timestamps.now(clock));
             damageReportRepository.save(report);
         }
         return inspection;
@@ -87,7 +87,7 @@ public class InspectionApplicationService {
     @Transactional
     public Inspection startInspection(UUID inspectionId) {
         Inspection inspection = getInspection(inspectionId);
-        inspection.start(clock.instant());
+        inspection.start(Timestamps.now(clock));
         return inspectionRepository.save(inspection);
     }
 
@@ -103,7 +103,7 @@ public class InspectionApplicationService {
                 command.notes(),
                 command.severity(),
                 new PhotoEvidence(command.photoUrl(), command.photoTakenAt()),
-                clock.instant()
+                Timestamps.now(clock)
         );
         return inspectionRepository.save(inspection);
     }
@@ -114,7 +114,7 @@ public class InspectionApplicationService {
     @Transactional
     public Inspection completeInspection(UUID inspectionId) {
         Inspection inspection = getInspection(inspectionId);
-        inspection.complete(clock.instant());
+        inspection.complete(Timestamps.now(clock));
         return inspectionRepository.save(inspection);
     }
 }
