@@ -1,5 +1,6 @@
 package com.rumi.maintenance.infrastructure.web;
 
+import com.rumi.maintenance.application.PhotoUploadApplicationService;
 import com.rumi.maintenance.domain.model.Inspection;
 import com.rumi.maintenance.domain.model.InspectionFinding;
 import com.rumi.maintenance.infrastructure.web.dto.InspectionFindingResponseDto;
@@ -8,6 +9,12 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class InspectionDtoMapper {
+
+    private final PhotoUploadApplicationService photos;
+
+    public InspectionDtoMapper(PhotoUploadApplicationService photos) {
+        this.photos = photos;
+    }
 
     public InspectionResponseDto toResponse(Inspection inspection) {
         return new InspectionResponseDto(
@@ -20,16 +27,18 @@ public class InspectionDtoMapper {
                 inspection.getCreatedAt(),
                 inspection.getStartedAt(),
                 inspection.getCompletedAt(),
-                inspection.getFindings().stream().map(this::toResponse).toList()
+                inspection.getFindings().stream()
+                        .map(finding -> toResponse(inspection, finding))
+                        .toList()
         );
     }
 
-    private InspectionFindingResponseDto toResponse(InspectionFinding finding) {
+    private InspectionFindingResponseDto toResponse(Inspection inspection, InspectionFinding finding) {
         return new InspectionFindingResponseDto(
                 finding.getId(),
                 finding.getNotes(),
                 finding.getSeverity(),
-                finding.getEvidence().url(),
+                photos.readableUrl(inspection.getBuildingId(), finding.getEvidence().url()),
                 finding.getEvidence().takenAt(),
                 finding.getRecordedAt()
         );

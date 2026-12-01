@@ -1,6 +1,7 @@
 package com.rumi.maintenance.infrastructure.web;
 
 import com.rumi.maintenance.application.InspectionNotFoundException;
+import com.rumi.maintenance.application.PhotoUploadApplicationService;
 import com.rumi.maintenance.application.InspectionApplicationService;
 import com.rumi.maintenance.application.RecordFindingCommand;
 import com.rumi.maintenance.application.ScheduleInspectionCommand;
@@ -42,10 +43,13 @@ public class InspectionController {
 
     private final InspectionApplicationService inspectionService;
     private final InspectionDtoMapper mapper;
+    private final PhotoUploadApplicationService photos;
 
-    public InspectionController(InspectionApplicationService inspectionService, InspectionDtoMapper mapper) {
+    public InspectionController(InspectionApplicationService inspectionService, InspectionDtoMapper mapper,
+                                PhotoUploadApplicationService photos) {
         this.inspectionService = inspectionService;
         this.mapper = mapper;
+        this.photos = photos;
     }
 
     @Operation(
@@ -247,7 +251,8 @@ public class InspectionController {
     )
     @ApiResponse(
             responseCode = "400",
-            description = "A field is missing or too long, or the photo URL is not an http or https address",
+            description = "A field is missing or too long, the photo URL is not an http or https address, or the "
+                    + "photo was uploaded for another building",
             content = @Content(
                     mediaType = OpenApiExamples.PROBLEM_JSON,
                     schema = @Schema(implementation = ProblemDetail.class)
@@ -289,7 +294,8 @@ public class InspectionController {
             @PathVariable UUID inspectionId,
             @Valid @RequestBody InspectionFindingRequestDto request
     ) {
-        requireAdministratorOfTheBuildingOf(user, inspectionId);
+        UUID buildingId = requireAdministratorOfTheBuildingOf(user, inspectionId);
+        photos.requirePhotoOfBuilding(buildingId, request.photoUrl());
         return mapper.toResponse(inspectionService.recordFinding(new RecordFindingCommand(
                 inspectionId, request.notes(), request.severity(), request.photoUrl(), request.photoTakenAt())));
     }
@@ -346,11 +352,12 @@ public class InspectionController {
     }
 
     /** An inspection of another building answers 404, as if it did not exist; a resident of the building, 403. */
-    private void requireAdministratorOfTheBuildingOf(GatewayUser user, UUID inspectionId) {
+    private UUID requireAdministratorOfTheBuildingOf(GatewayUser user, UUID inspectionId) {
         UUID buildingId = inspectionService.getInspection(inspectionId).getBuildingId();
         if (!user.isMemberOf(buildingId)) {
             throw new InspectionNotFoundException(inspectionId);
         }
         user.requireAdministratorOf(buildingId, MANAGE_INSPECTIONS);
+        return buildingId;
     }
 }

@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * every building, and requests without identity were served.
  */
 @WebMvcTest({DamageReportController.class, InspectionController.class})
-@Import({DamageReportDtoMapper.class, InspectionDtoMapper.class})
+@Import({DamageReportDtoMapper.class, InspectionDtoMapper.class, FakePhotoStorageOfTheTests.class})
 class MaintenanceAuthorizationTest {
 
     private static final UUID ADMIN_ID = UUID.fromString("c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f");

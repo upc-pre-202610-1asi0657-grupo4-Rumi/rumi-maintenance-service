@@ -1,6 +1,7 @@
 package com.rumi.maintenance.infrastructure.web;
 
 import com.rumi.maintenance.application.DamageBoard;
+import com.rumi.maintenance.application.PhotoUploadApplicationService;
 import com.rumi.maintenance.domain.model.DamageReport;
 import com.rumi.maintenance.domain.model.FindingSeverity;
 import com.rumi.maintenance.infrastructure.web.dto.DamageBoardResponseDto;
@@ -12,6 +13,12 @@ public class DamageReportDtoMapper {
 
     static final String UNASSESSED = "UNASSESSED";
 
+    private final PhotoUploadApplicationService photos;
+
+    public DamageReportDtoMapper(PhotoUploadApplicationService photos) {
+        this.photos = photos;
+    }
+
     public DamageReportResponseDto toResponse(DamageReport report) {
         return new DamageReportResponseDto(
                 report.getId(),
@@ -19,7 +26,7 @@ public class DamageReportDtoMapper {
                 report.getResidentUserId(),
                 report.getDescription(),
                 report.getZone(),
-                report.getEvidence().url(),
+                photos.readableUrl(report.getBuildingId(), report.getEvidence().url()),
                 report.getEvidence().takenAt(),
                 report.getSeverity(),
                 report.getStatus(),

@@ -2,6 +2,7 @@ package com.rumi.maintenance.infrastructure.web;
 
 import com.rumi.maintenance.application.DamageReportNotFoundException;
 import com.rumi.maintenance.application.DamageReportApplicationService;
+import com.rumi.maintenance.application.PhotoUploadApplicationService;
 import com.rumi.maintenance.application.ReportDamageCommand;
 import com.rumi.maintenance.application.ReviewDamageReportCommand;
 import com.rumi.maintenance.infrastructure.web.dto.DamageBoardResponseDto;
@@ -40,10 +41,13 @@ public class DamageReportController {
 
     private final DamageReportApplicationService damageReportService;
     private final DamageReportDtoMapper mapper;
+    private final PhotoUploadApplicationService photos;
 
-    public DamageReportController(DamageReportApplicationService damageReportService, DamageReportDtoMapper mapper) {
+    public DamageReportController(DamageReportApplicationService damageReportService, DamageReportDtoMapper mapper,
+                                  PhotoUploadApplicationService photos) {
         this.damageReportService = damageReportService;
         this.mapper = mapper;
+        this.photos = photos;
     }
 
     @Operation(
@@ -72,7 +76,8 @@ public class DamageReportController {
     )
     @ApiResponse(
             responseCode = "400",
-            description = "A field is missing or too long, or the photo URL is not an http or https address",
+            description = "A field is missing or too long, the photo URL is not an http or https address, or the "
+                    + "photo was uploaded for another building",
             content = @Content(
                     mediaType = OpenApiExamples.PROBLEM_JSON,
                     schema = @Schema(implementation = ProblemDetail.class),
@@ -96,6 +101,7 @@ public class DamageReportController {
             @Valid @RequestBody DamageReportRequestDto request
     ) {
         user.requireMemberOf(request.buildingId());
+        photos.requirePhotoOfBuilding(request.buildingId(), request.photoUrl());
         return mapper.toResponse(damageReportService.reportDamage(new ReportDamageCommand(
                 request.buildingId(),
                 user.userId(),
